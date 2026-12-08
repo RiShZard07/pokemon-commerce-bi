@@ -184,12 +184,18 @@ def main() -> None:
     parser.add_argument("--input", type=Path, default=ROOT / "data")
     parser.add_argument("--output", type=Path, default=ROOT / "output")
     parser.add_argument("--rows", type=int, default=20000)
+    parser.add_argument("--alert-threshold", type=float, default=0.02,
+                        help="rejected-row ratio above which quality.json sets alert to true (0 to 1)")
     args = parser.parse_args()
+    # parser.error prints usage and exits with code 2, which is the argparse convention
+    # for bad arguments, instead of leaving the user with a traceback from load().
+    if not 0 <= args.alert_threshold <= 1:
+        parser.error(f"--alert-threshold must be between 0 and 1, got {args.alert_threshold}")
     db = args.output / "warehouse.sqlite"
     if args.command == "demo":
         generate(args.input, args.rows)
     if args.command in {"demo", "load"}:
-        print(json.dumps(load(args.input, db), indent=2))
+        print(json.dumps(load(args.input, db, args.alert_threshold), indent=2))
     print(json.dumps(report(db, args.output), indent=2))
 
 

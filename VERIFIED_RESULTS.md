@@ -12,6 +12,6 @@ Default command: `python pipeline.py demo` (seed 42)
 - Forecast training window: 76 days; holdout: 14 days
 - Training-mean baseline MAE: $276.43
 - Weekly-repeat baseline MAE: $454.21
-- Local tests: 14 passing; hosted CI not yet verified
+- Local tests: 16 passing; hosted CI not yet verified
 
 The mean baseline wins here. This is a synthetic fixture, not evidence of predictive accuracy on a real marketplace. All simulated monetary amounts are illustrative, not actual revenue.

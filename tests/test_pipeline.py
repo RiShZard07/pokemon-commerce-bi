@@ -1,4 +1,5 @@
 import csv
+import io
 import json
 import sqlite3
 import tempfile
@@ -6,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from pipeline import generate, load, report, validate, baseline_evaluation, read_csv, write_csv
+from pipeline import generate, load, main, report, validate, baseline_evaluation, read_csv, write_csv
 
 
 class PipelineTests(unittest.TestCase):
@@ -94,6 +95,35 @@ class PipelineTests(unittest.TestCase):
     def test_alert_threshold(self):
         self.assertTrue(load(self.data,self.db,alert_threshold=0)['alert'])
         self.assertFalse(load(self.data,self.db,alert_threshold=1)['alert'])
+
+    def run_cli(self, *extra):
+        argv = ['pipeline.py', 'load', '--input', str(self.data), '--output', str(self.db.parent), *extra]
+        with patch('sys.argv', argv), patch('sys.stdout', new=io.StringIO()), \
+                patch('sys.stderr', new=io.StringIO()) as err:
+            main()
+        return err.getvalue()
+
+    def test_cli_alert_threshold_flag(self):
+        # Three good rows and one bad row: a 25% rejected rate, well above the 2% default.
+        rows = [dict(self.good, line_id=f'L{i}') for i in range(3)] + [dict(self.good, quantity='0')]
+        write_csv(self.data/'orders.csv', rows)
+        self.run_cli()
+        default = json.loads((self.db.parent/'quality.json').read_text())
+        self.assertEqual(0.02, default['alert_threshold'])
+        self.assertEqual(0.25, default['rejected_rate'])
+        self.assertTrue(default['alert'])
+        self.run_cli('--alert-threshold', '0.5')
+        relaxed = json.loads((self.db.parent/'quality.json').read_text())
+        self.assertEqual(0.5, relaxed['alert_threshold'])
+        self.assertEqual(0.25, relaxed['rejected_rate'])
+        self.assertFalse(relaxed['alert'])
+
+    def test_cli_rejects_alert_threshold_out_of_range(self):
+        for value in ('-0.1', '1.5', 'abc'):
+            with self.subTest(value=value), self.assertRaises(SystemExit) as cm:
+                self.run_cli('--alert-threshold', value)
+            self.assertEqual(2, cm.exception.code)
+        self.assertFalse(self.db.exists(), 'a rejected flag must not create a warehouse')
 
     def test_forecast_no_holdout_leakage(self):
         daily=[dict(net_cents=100,day=str(i)) for i in range(30)]

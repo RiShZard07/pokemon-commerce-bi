@@ -23,7 +23,7 @@ Open `output/dashboard.html` in a browser. It is self-contained, works offline, 
 - CSV ingestion with strict contracts and a rejected-record quarantine containing the original source line and reason.
 - SQLite dimensional warehouse: `dim_product`, `dim_date`, `fact_order_line`; explicit keys, checks, indexes, and three SQL marts.
 - Transactional full refresh: repeated loads do not double count facts; an append-only audit table records successful loads.
-- JSON quality alert when the rejected-row ratio exceeds a configurable threshold. This is a local artifact, not a Slack/email notification.
+- JSON quality alert when the rejected-row ratio exceeds a configurable threshold (`--alert-threshold`, default 0.02). This is a local artifact, not a Slack/email notification.
 - CSV extracts, JSON metrics, and a searchable offline HTML dashboard.
 - Fixed-origin 14-day holdout evaluation of training-mean and weekly-repeat revenue baselines. This is not trained ML and does not predict actual Pokemon prices.
 - Automated unit/integration tests plus a GitHub Actions workflow definition. Local passing tests do not mean hosted CI has run.
@@ -68,6 +68,8 @@ python pipeline.py report --output output/custom
 ```
 
 The loader does a complete snapshot replacement, not incremental upserts. Do not point it at a partial daily delta expecting history to be retained.
+
+The quality alert fires when rejected rows divided by total input rows exceeds 0.02. Pass `--alert-threshold 0.05` (any ratio from 0 to 1) to `demo` or `load` to change that; values outside the range are rejected before anything is read or written.
 
 ## Reproduce and explain before using on a resume
 
